@@ -1,89 +1,147 @@
-# YSA ile Uyduların Yakın Geçiş Riskinin Tahmini
+# Uydu Yakın Geçiş Risk Analizi
 
-Uygulamalı Sinir Ağları dersi için, ESA'nın açık **Collision Avoidance Challenge** CDM verisi üzerinde eğitilen küçük bir MLP regresyon modeli ve Streamlit arayüzü.
+## Türkçe
 
-> **Kapsam:** Model gerçekleşmiş çarpışma / çarpışmama tahmini yapmaz. ESA verisindeki son CDM risk skorunu (log₁₀ ölçeğinde) tahmin eder. Bu skor da gerçek bir çarpışma olasılığının garantisi değildir. Uygulama ders projesidir; uydu operatörlerinin kullandığı operasyonel çarpışma önleme sisteminin yerine geçmez.
+### Proje Hakkında
 
-## Veri ve problem tanımı
+Uydu Yakın Geçiş Risk Analizi, ESA'nın Collision Avoidance Challenge kapsamında yayımladığı Çarpışma Verisi Mesajı (CDM) kayıtlarını kullanarak yakın geçiş olaylarının risk skorunu tahmin eden bir Streamlit uygulamasıdır. Uygulama, TCA'ya (en yakın yaklaşım zamanı) en az iki gün kalan son CDM kaydını girdi olarak alır ve olayın son CDM'sinde raporlanan risk skorunu tahmin eder.
 
-- Kaynak: [ESA Kelvins Collision Avoidance Challenge](https://kelvins.esa.int/collision-avoidance-challenge/)
-- Eğitim verisi, 2015–2019 dönemindeki gerçek yakın geçişlere ait zaman içinde güncellenen CDM kayıtlarından oluşur. Her `event_id` bir olayı, her satır o olayın bir CDM güncellemesini temsil eder.
-- Girdi: TCA'ya en az 2 gün kalmış kayıtlardan TCA'ya en yakın olan son CDM.
-- Hedef: Aynı olayın son CDM'sinde yer alan `risk` değeri (log₁₀ ölçeği).
-- Bir olayın CDM'leri eğitim ve test kümelerine bölünmez; `event_id` gruplu %80/%20 ayrım kullanılır.
-- Model: 64 ve 32 nöronlu iki gizli katmanlı MLP Regressor, ReLU, Adam, girdi standardizasyonu ve eksik değerler için medyan doldurma.
+### Özellikler
 
-ESA yarışması, gerçek CDM kayıtlarını ve olayın final risk değerini kullanarak erken risk tahmini üzerine kuruludur. Ancak risk etiketi gerçekleşmiş çarpışma bilgisi değildir. NASA CARA da çarpışmaların seyrekliği nedeniyle güvenilir “gerçek çarpışma” etiketli büyük bir veri kümesinin bulunmadığını belirtir. Bu yüzden rapor ve sunumda “çarpışmayı tahmin ediyoruz” değil, “CDM risk skorunu tahmin ediyoruz” denmelidir.
+- ESA Kelvins biçimindeki CDM CSV dosyalarını yükleme
+- Tek veya birden fazla yakın geçiş olayı için tahmin üretme
+- Her olay için uygun erken CDM kaydını otomatik seçme
+- Tahmin edilen log₁₀ risk skorunu ve görsel risk seviyesini gösterme
+- Sonuçları CSV dosyası olarak indirme
+- ESA eğitim verisiyle modeli yeniden eğitme
 
-## Kurulum
+### Veri ve Model
 
-Python 3.10 veya üzeri önerilir. PowerShell'de proje klasöründe:
+Model, [ESA Kelvins Collision Avoidance Challenge](https://kelvins.esa.int/collision-avoidance-challenge/) kapsamında yayımlanan 2015–2019 CDM verileriyle eğitilir. Aynı olaya ait CDM kayıtlarının farklı veri kümelerine dağılmasını önlemek için eğitim ve test ayrımı olay kimliğine göre yapılır.
+
+Tahmin modeli, eksik değerleri medyanla tamamlayan ve girdileri standartlaştıran bir işlem hattı içindeki iki gizli katmanlı (64 ve 32 nöron) MLP regresyon modelidir.
+
+> **Önemli:** Uygulama gerçekleşmiş bir çarpışmayı veya çarpışma olasılığını tahmin etmez. Tahmin edilen değer, CDM verisinde raporlanan log₁₀ risk skorudur; operasyonel çarpışma önleme kararlarında tek başına kullanılmamalıdır.
+
+### Gereksinimler
+
+- Python 3.10 veya üzeri
+- Bağımlılıklar için `requirements.txt`
+
+### Kurulum ve Çalıştırma
+
+PowerShell'de depo klasörüne gidip aşağıdaki komutları çalıştırın:
 
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python prepare_data.py
-python train_model.py
 streamlit run app.py
 ```
 
-`prepare_data.py`, ESA Kelvins'in herkese açık eğitim arşivini `data/` içine indirir (yaklaşık 220 MB) ve `train_data.csv` dosyasını çıkarır. Modeli yeniden eğitmek istemezseniz, eğitilmiş `models/risk_mlp.joblib` dosyasını repo içinde tutup dağıtım sırasında `train_model.py` çalıştırmanız gerekmez.
+Depoda bulunan `models/risk_mlp.joblib` eğitilmiş modeli kullanmak için yeterlidir. Modeli yeniden eğitmek isterseniz önce eğitim verisini indirin ve ardından eğitim betiğini çalıştırın:
 
-Streamlit ekranında ESA Kelvins biçiminde bir CSV yüklenir. Tek olay için `event_id` sütunu isteğe bağlıdır; birden çok olay içeren dosyada `event_id` ve `time_to_tca` bulunmalıdır. Uygulama her olayın uygun son erken CDM kaydını seçer, tahmini gösterir ve CSV olarak indirmeye izin verir.
+```powershell
+python prepare_data.py
+python train_model.py
+```
 
-Arayüzü denemek için kökteki `ornek_cdm.csv` ve `ornek_cdm_2.csv`–`ornek_cdm_6.csv` dosyalarından birini yükleyin. Bunlar ESA veri kümesinden alınmış, modelin eğitim/test ayrımında test tarafında kalan farklı olaylardır. Her dosyada 21 veya 22 CDM satırı bulunur; uygulama TCA'ya en az 2 gün kalan en son kaydı kendisi seçer.
+`prepare_data.py`, ESA Kelvins eğitim arşivini (yaklaşık 220 MB) `data/` klasörüne indirip `train_data.csv` dosyasını çıkarır. `train_model.py` modeli `models/risk_mlp.joblib` konumuna kaydeder.
 
-## Streamlit'te yayınlama
+### Kullanım
 
-1. Proje dosyalarını GitHub'daki kendi deponuza yükleyin. `models/risk_mlp.joblib` dosyası küçük ve uygulama için gereklidir; `data/` klasöründeki ham eğitim verisini depoya eklemeyin.
-2. Streamlit Community Cloud'da **Create app** ile GitHub deponuzu ve `app.py` giriş dosyasını seçin.
-3. Gelişmiş ayarlardan Python 3.12'yi seçin. `requirements.txt` modelin eğitildiği paket sürümlerini sabitler.
-4. Dağıtım tamamlanınca uygulama adresini açın ve Kelvins biçimindeki CDM CSV dosyanızı yükleyin.
+1. Uygulamayı başlatın ve ESA Kelvins biçimindeki CDM CSV dosyanızı yükleyin.
+2. CSV'de `time_to_tca` sütunu bulunmalıdır. Birden fazla olay içeren dosyalar için `event_id` sütunu da gereklidir; tek olay içeren dosyada bu sütun isteğe bağlıdır.
+3. Uygulama, TCA'ya en az iki gün kalan en son CDM kaydını her olay için seçer ve tahmin sonuçlarını gösterir.
+4. Sonuçları **Sonuçları CSV indir** düğmesiyle dışa aktarabilirsiniz.
 
-Community Cloud kodu GitHub deposundan alır; bu nedenle model dosyası da repo içinde bulunmalıdır. Python bağımlılıkları kökteki `requirements.txt` üzerinden kurulur.
+Arayüzü denemek için depodaki `ornek_cdm.csv` ve `ornek_cdm_2.csv`–`ornek_cdm_6.csv` dosyalarını kullanabilirsiniz.
 
-## Model çıktısı ve eşikler
+### Proje Dosyaları
 
-Model sürekli bir log₁₀ risk skoru tahmin eder. Ekrandaki düşük/orta/yüksek renkleri yalnızca okunabilirlik için seçilmiştir: düşük `< -10`, orta `-10` ile `-6`, yüksek `>= -6`. Eşikler eğitim sürecinde öğrenilmemiştir; ESA'nın manevra talimatı veya resmi karar eşiği olarak yorumlanmamalıdır. Uygulama çıktıyı eğitim hedeflerinin aralığında tutar.
+- `app.py` — Streamlit uygulaması ve tahmin arayüzü
+- `prepare_data.py` — ESA eğitim verisini indirme ve çıkarma betiği
+- `train_model.py` — Veri hazırlama, model eğitimi ve değerlendirme betiği
+- `models/risk_mlp.joblib` — Eğitilmiş model ve model bilgileri
+- `ornek_cdm*.csv` — Uygulamada kullanılabilecek örnek CDM kayıtları
+- `requirements.txt` — Python bağımlılıkları
 
-Model performansı `models/metrics.json` içinde test MAE, RMSE ve R² değerleriyle saklanır; aynı dosyada eğitim medyanını döndüren basit taban çizgisinin MAE/RMSE değerleri de bulunur. MAE/RMSE log₁₀ risk ölçeğindedir; yüksek riskli olaylar az olduğu için sadece accuracy raporlamak yanıltıcı olur. Sunumda MLP'nin taban çizgisini geçip geçmediğini belirtin.
+### Veri Kaynağı
 
-Bu veriyle alınan ilk eğitim sonucunda 11.942 olay kullanılabildi. Test kümesinde MAE 4,240 log₁₀, RMSE 6,243 ve R² 0,582; medyan taban çizgisinin MAE'si 7,090 oldu. `risk >= -6` gösterge sınıfında precision 0,308 ve recall 0,241 elde edildi. Buna karşılık `risk >= -4` olan yalnızca 11 olay bulunduğu için bu seyrek ve daha kritik aralıkta modelin başarısı güvenilir biçimde ölçülemiyor. Bu sonuçları sunarken, modelin risk skoruna ilişkin orta düzeyde öğrenme sağladığını ve kritik azınlık sınıfta zayıf kaldığını açıkça söyleyin.
+- [ESA Kelvins — Collision Avoidance Challenge](https://kelvins.esa.int/collision-avoidance-challenge/)
 
-## 20 dakikalık sunum planı
+EsmanurKizilkaya
 
-| Süre | Slayt | İçerik |
-|---|---|---|
-| 1 dk | 1. Problem | Alçak Dünya yörüngesinde yakın geçişler ve neden erken değerlendirme istendiği |
-| 2 dk | 2. Amaç ve kapsam | Çarpışma gerçeği değil, CDM final risk skorunu tahmin ettiğimizi açıklayın |
-| 2 dk | 3. CDM ve veri | Olay, CDM güncellemesi, TCA, risk skoru; ESA Kelvins veri kaynağı |
-| 2 dk | 4. Veri hazırlama | Olay bazında gruplama; TCA'dan en az 2 gün önceki son kayıt; eksik değerler ve ölçekleme |
-| 2 dk | 5. YSA mimarisi | Girdi özellikleri → 64 ReLU → 32 ReLU → log₁₀ risk; geri yayılım ve Adam |
-| 2 dk | 6. Eğitim düzeni | Olay bazlı %80/%20 ayırma, hiperparametreler, erken durdurma |
-| 2 dk | 7. Sonuçlar | Test MAE/RMSE/R² ve medyan taban çizgisi; gerçek `metrics.json` değerlerini kullanın |
-| 4 dk | 8. Streamlit uygulaması | CSV yükleme, olay seçimi, tahmin çıktısı, indirilebilir sonuç; canlı uygulama akışı |
-| 2 dk | 9. Sınırlılıklar ve sonuç | 2015–2019 verisi, risk etiketi ≠ çarpışma etiketi, tahminin güncellemelerle değişmesi |
-| 1 dk | 10. Soru | Gelecek adım: daha yeni CDM verileri ve olay sıralı modeller |
+---
 
-### Sunumda özellikle vurgulayın
+## English
 
-1. NASA'nın teknik değerlendirmesi de etiketli gerçek çarpışma verisinin bulunmadığını ve CDM risk değerlendirmesinin tek başına yeterli olmadığını belirtiyor.
-2. Veri sızıntısını azaltmak için aynı yakın geçiş olayının CDM satırları farklı kümelere dağıtılmıyor.
-3. Başarı ölçüsü, modelin final CDM skoruna ne kadar yaklaştığıdır; gerçek dünyadaki çarpışma olasılığı değildir.
+### About
 
-## Kaynaklar
+Satellite Close-Approach Risk Analysis is a Streamlit application that estimates the risk score of satellite close-approach events using Collision Data Message (CDM) records published for the ESA Collision Avoidance Challenge. It uses the latest CDM available at least two days before the time of closest approach (TCA) and estimates the risk score reported in the event's final CDM.
 
-- ESA, [Collision Avoidance Challenge](https://kelvins.esa.int/collision-avoidance-challenge/)
-- ESA, [veri tanımı ve sütun açıklamaları](https://kelvins.esa.int/collision-avoidance-challenge/data/)
-- Streamlit, [uygulamayı Community Cloud'a dağıtma](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy) ve [bağımlılıkları belirtme](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/app-dependencies)
-- NASA CARA, [AI/ML for Satellite Collision Avoidance (2025)](https://ntrs.nasa.gov/citations/20250002065)
-- P. L. Pinto et al., [Towards Automated Satellite Conjunction Management](https://arxiv.org/abs/2008.03069)
+### Features
 
-## Proje dosyaları
+- Upload CDM CSV files in the ESA Kelvins format
+- Generate estimates for one or multiple close-approach events
+- Automatically select an eligible early CDM record for each event
+- Display the estimated log₁₀ risk score and a visual risk level
+- Download results as a CSV file
+- Retrain the model using ESA training data
 
-- `prepare_data.py`: ESA eğitim verisini indirir ve açar.
-- `train_model.py`: olay tablosunu üretir, MLP'yi eğitir, metrikleri ve modeli kaydeder.
-- `app.py`: eğitilmiş modeli Streamlit ile çalıştırır.
-- `ornek_cdm.csv`: arayüzde denemek için gerçek CDM kayıtlarından küçük bir olay örneği.
-- `models/metrics.json`: yeniden eğitimden sonra oluşan performans özeti.
+### Data and Model
+
+The model is trained on 2015–2019 CDM data published for the [ESA Kelvins Collision Avoidance Challenge](https://kelvins.esa.int/collision-avoidance-challenge/). Training and test sets are split by event ID to keep records from the same event together.
+
+The estimator is an MLP regressor with two hidden layers (64 and 32 neurons), in a pipeline that imputes missing values with the median and standardizes input features.
+
+> **Important:** The application does not predict whether a collision will occur or estimate a guaranteed collision probability. It estimates the log₁₀ risk score reported in CDM data and should not be used on its own for operational collision-avoidance decisions.
+
+### Requirements
+
+- Python 3.10 or later
+- Dependencies listed in `requirements.txt`
+
+### Setup and Run
+
+From the repository directory, run the following commands in PowerShell:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+streamlit run app.py
+```
+
+The bundled `models/risk_mlp.joblib` file contains the trained model required to run the application. To retrain the model, first download the training data and then run the training script:
+
+```powershell
+python prepare_data.py
+python train_model.py
+```
+
+`prepare_data.py` downloads the ESA Kelvins training archive (approximately 220 MB) into the `data/` directory and extracts `train_data.csv`. `train_model.py` saves the model to `models/risk_mlp.joblib`.
+
+### Usage
+
+1. Start the application and upload a CDM CSV file in the ESA Kelvins format.
+2. The CSV must include a `time_to_tca` column. Files containing multiple events also require an `event_id` column; it is optional for a single event.
+3. For each event, the application selects the latest CDM with at least two days remaining until TCA and displays the estimate.
+4. Export the results using the **Download results as CSV** button.
+
+Use `ornek_cdm.csv` or `ornek_cdm_2.csv`–`ornek_cdm_6.csv` in the repository to try the interface.
+
+### Project Files
+
+- `app.py` — Streamlit application and prediction interface
+- `prepare_data.py` — Script to download and extract ESA training data
+- `train_model.py` — Data preparation, model training, and evaluation script
+- `models/risk_mlp.joblib` — Trained model and model metadata
+- `ornek_cdm*.csv` — Sample CDM records for the application
+- `requirements.txt` — Python dependencies
+
+### Data Source
+
+- [ESA Kelvins — Collision Avoidance Challenge](https://kelvins.esa.int/collision-avoidance-challenge/)
+
+EsmanurKizilkaya
